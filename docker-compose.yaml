@@ -132,6 +132,7 @@ services:
     command: ["python", "storage_influx/kafka_to_influx.py"]
     environment:
       KAFKA_BROKER: kafka:9092
+      REPLAY_HZ: "${REPLAY_HZ:-5.0}"
       INFLUX_URL: http://influxdb:8086
       INFLUX_TOKEN: synstream-secret-token
       INFLUX_ORG: synstream_org

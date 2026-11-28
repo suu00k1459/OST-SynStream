@@ -8,8 +8,8 @@ Checked by Hazem on 28 Nov 2026: the schema matches what Pipelines 3 to 5 send.
 
 | Topic | Producer | Content |
 |---|---|---|
-| `sensors.raw` | Faisal | `sequence_id`, `event_time`, `ingest_time`, `dataset`, `features` (dict of sensors) |
-| `sensors.windowed.real` | Faisal | `window_id`, `dataset`, `start_time`, `end_time`, `sensor_names`, `data_raw`, `data_normalized` (24 x 12) |
+| `sensors.raw` | Faisal | `sequence_id`, `event_time`, `ingest_time`, `dataset`, `features` (dict of sensors), `ground_truth_anomaly` (HAI `Attack` label: 0/1; always 0 for UCI) |
+| `sensors.windowed.real` | Faisal | `window_id`, `dataset`, `start_time`, `end_time`, `sensor_names`, `data_raw`, `data_normalized` (24 x 12 for UCI; 24 x 15 for HAI, at the default window size) |
 | `sensors.windowed.synthetic` | Suyoung | same as real + `stream_type`, `generator` |
 | `analytics.scores` | Hazem | per record: `anomaly_score`, `anomaly_threshold`, `max_abs_z`, `missing_sensors`, `is_anomaly`, `forecast_abs_err`, `dataset` |
 | `analytics.alerts` | Hazem | `timestamp`, `type`, `sensor`, `score`, `max_abs_z`, `detector`, `trigger_retrain`, `dataset` |
@@ -26,6 +26,14 @@ These topics are read by two separate services, not by `influx-sink`.
 | `analytics.alerts` | Hazem | `alert-eval` | ANOMALY alerts (see above) |
 
 ## Timestamps
+
+Window rows are assigned arrival timestamps spaced by `1 / REPLAY_HZ` seconds.
+Compose forwards the same replay-rate setting to the producer and the sink;
+the launchers default to 5 Hz for UCI and 100 Hz for HAI. This is reconstructed
+spacing, not measured per-row ingestion latency. Changing the setting affects
+future writes only; existing timestamps are not rewritten. When processing
+retained messages from a different replay rate, this setting does not recover
+their original arrival spacing.
 
 All source timestamps are the original dataset times (2004-2005) and the replay loops. Proposal: the InfluxDB point time is the arrival time, and the original time is kept as a text field `event_time`.
 
