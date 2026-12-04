@@ -54,7 +54,7 @@ bash run_hai.sh start --build
 
 On Windows this needs "Enable integration with my default WSL distro" in Docker Desktop (Settings, Resources, WSL integration). If you ran the mock producer before, delete the old Kafka topics and the `dataset=HAI` points in InfluxDB first, otherwise `river-hai` stops on the simulated records (they lack sensors). Never use `docker compose down -v` for this.
 
-Result of one run (86,400 records): 7 attack events, 3 detected by the ANOMALY alerts of `river-hai` (event recall 42.9 %), median detection delay 65 records, point precision 11.9 %. The numbers describe the detector; stage 1 measures it.
+Result of two runs (86,400 records each): 7 attack events, 3 detected by the ANOMALY alerts of `river-hai` (event recall 42.9 %), median detection delay 65 records, point precision 11.9 % and 12.1 %. The numbers describe the detector; stage 1 measures it.
 
 ## Streamlit app
 
@@ -75,10 +75,11 @@ The result files are read from `stream_analytics/results/` and `synthetic_gen/ou
 
 ## Status
 
-- Tested end to end on the real streams, from a fresh download with a clean Docker setup: UCI (full stack) and HAI 22.04 `test1.csv` (full stack with `run_hai.sh`). Both stages and all Grafana dashboards of this folder showed data on HAI.
+- Tested end to end on the real streams, from a fresh download on a Windows computer with Docker Desktop: UCI (full stack) and HAI 22.04 `test1.csv` (full stack, started step by step). Kafka, InfluxDB and Kafka UI were reused from an earlier installation, so the dashboards were read only for the time range of the run. Stage 1, stage 2 and the live monitoring, HAI evaluation and feature-band dashboards showed data on HAI.
 - Earlier tests used the mock producer (simulated data).
 - Not verified: the LTTB dashboards without the manual loader (Sebastian), and the fine-tuning recovery of the generator (measured by Hazem, mixed result).
 - Streamlit: all three tabs checked on the real result files (PCA and t-SNE on HAI and UCI), also inside the Docker container. The service is not in the main `docker-compose.yaml` (separate compose file).
+- t-digest: 8 automated tests against `numpy.percentile` (`python -m unittest discover -s tests -p test_tdigest.py -v`) and an accuracy script (`python stream_summaries/tdigest_accuracy.py`). Not compared with an external t-digest library.
 - Task list: GitHub Issues.
 
 ## Local development setup (Issue #2)
