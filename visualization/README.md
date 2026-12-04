@@ -54,7 +54,7 @@ bash run_hai.sh start --build
 
 On Windows this needs "Enable integration with my default WSL distro" in Docker Desktop (Settings, Resources, WSL integration). If you ran the mock producer before, delete the old Kafka topics and the `dataset=HAI` points in InfluxDB first, otherwise `river-hai` stops on the simulated records (they lack sensors). Never use `docker compose down -v` for this.
 
-Result of two runs (86,400 records each): 7 attack events, 3 detected by the ANOMALY alerts of `river-hai` (event recall 42.9 %), median detection delay 65 records, point precision 11.9 % and 12.1 %. The numbers describe the detector; stage 1 measures it.
+Result of three runs (86,400 records each): 7 attack events, 3 detected by the ANOMALY alerts of `river-hai` (event recall 42.9 %), median detection delay 65 records, point precision 11.9 %, 12.1 % and 12.1 %. The numbers describe the detector; stage 1 measures it.
 
 ## Streamlit app
 
