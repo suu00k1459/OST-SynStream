@@ -140,7 +140,7 @@ with tab2:
         st.bar_chart(indexed[["predictive_MAE_val"]])
 
 with tab3:
-    df3 = load("batch3_uci_forecasting.csv")
+    df3 = load("batch3_uci_forecasting_influx.csv")
     if df3 is not None:
         st.subheader("All results")
         st.dataframe(df3)
