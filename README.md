@@ -314,8 +314,9 @@ run_uci.sh, run_hai.sh, run_pipeline.sh, docker-compose.yaml
 - Lu, J., Liu, A., Dong, F., Gu, F., Gama, J., & Zhang, G. (2019). Learning under concept drift: A review. *IEEE Transactions on Knowledge and Data Engineering, 31*(12), 2346–2363.
 - Montiel, J., et al. (2021). River: Machine learning for streaming data in Python. *Journal of Machine Learning Research, 22*(110), 1–8.
 - Raab, C., Heusinger, M., & Schleif, F.-M. (2020). Reactive soft prototype computing for concept drift streams. *Neurocomputing, 416*, 340–351.
-- Shin, H.-K., Lee, W., Yun, J.-H., & Min, B.-G. (2020). HAI 1.0: HIL-based augmented ICS security dataset. *13th USENIX Workshop on Cyber Security Experimentation and Test (CSET 20)*.
+- Shin, H.-K., Lee, W., Yun, J.-H., & Kim, H. (2020). HAI 1.0: HIL-based augmented ICS security dataset. *13th USENIX Workshop on Cyber Security Experimentation and Test (CSET 20)*.
 - Steinarsson, S. (2013). *Downsampling time series for visual representation* (MSc thesis). University of Iceland.
 - Tan, S. C., Ting, K. M., & Liu, T. F. (2011). Fast anomaly detection for streaming data. *Proceedings of the 22nd International Joint Conference on Artificial Intelligence*, 1511–1516.
 - Wang, Z., Pailoor, S., Prakash, A., Wang, Y., & Dillig, I. (2024). From batch to stream: Automatic generation of online algorithms. *Proceedings of the ACM on Programming Languages, 8*(PLDI), Article 188. https://doi.org/10.1145/3656418
 - Yoon, J., Jarrett, D., & van der Schaar, M. (2019). Time-series generative adversarial networks. *Advances in Neural Information Processing Systems, 32*.
+- Zenisek, J., Wolfartsberger, J., Sievi, C., & Affenzeller, M. (2018). Streaming synthetic time series for simulated condition monitoring. *IFAC-PapersOnLine, 51*(11), 643–648. https://doi.org/10.1016/j.ifacol.2018.08.391
