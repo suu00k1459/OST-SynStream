@@ -9,7 +9,7 @@ Grafana dashboards, the Streamlit report app and the two Document 49 stream stag
 | Kafka-to-InfluxDB sink (consumer loop, downsampling, health monitor) | `storage_influx/kafka_to_influx.py` | Sebastian |
 | Write handlers for window and analytics topics | `storage_influx/handlers_windows.py`, `storage_influx/handlers_analytics.py` | Hadil |
 | InfluxDB schema | `docs/influx_schema.md` | Hadil |
-| Grafana provisioning and dashboards | `visualization/grafana/provisioning/` | Hadil (LTTB dashboards: Sebastian) |
+| Grafana provisioning and dashboards | `visualization/grafana/provisioning/` | Hadil (LTTB dashboards: Sebastian,  Time VAE with UCI: Suyoung)) |
 | Streamlit app (Batch 2, Batch 3, PCA / t-SNE) | `visualization/streamlit_app/app.py` | Hadil |
 | Stage 1: online alert evaluation on HAI | `alert_evaluation/online_alert_eval.py` | Hadil |
 | Stage 2: t-digest feature summaries | `stream_summaries/feature_summaries.py` | Hadil |
@@ -23,6 +23,7 @@ Folder `SynStream` in Grafana (http://localhost:3000, user `admin`, password `sy
 - **HAI attack detection (online evaluation)**: event recall, point precision, detection delay per attack
 - **Feature bands (t-digest)**: value of a window feature against its p05 to p95 band
 - two LTTB dashboards (Sebastian). They stay empty until `storage_influx/load_hai_lttb.py` is run by hand (`HAI_CSV_PATH` set, `influxdb-client` installed).
+- **Synstream - Time VAE with UCI** (Suyoung): real vs synthetic CO(GT) as a value histogram, per-minute mean and standard deviation, and the synthetic CO(GT), NOx(GT) and T series. Run UCI (`run_uci.sh`) and set the time range to the last 5 minutes or more.
 
 The `Sensor` dropdown does not follow the `Dataset` dropdown: pick a sensor of the chosen dataset, otherwise a panel shows "No data".
 
