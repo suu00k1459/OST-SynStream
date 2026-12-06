@@ -12,7 +12,7 @@
 \usepackage{booktabs}
 \usepackage{float}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning}
+\usetikzlibrary{arrows.meta,positioning,fit}
 \usepackage[style=apa,backend=biber]{biblatex}
 \addbibresource{references.bib}
 \usepackage{xurl}
@@ -162,40 +162,59 @@ SynStream consists of five main stages: data replay, stream preparation, synthet
 
 \begin{figure}[t]
 \centering
+\resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[
-  font=\footnotesize,
-  box/.style={draw, rounded corners=3pt, align=center, text width=2.9cm,
-              minimum height=1.0cm},
-  main/.style={box, very thick, fill=blue!8},
-  arr/.style={-{Stealth[length=2mm]}, semithick},
-  lbl/.style={font=\scriptsize\itshape, text=black!70}
+  font=\scriptsize,
+  box/.style={draw, rounded corners=3pt, align=center, text width=2.2cm,
+              minimum height=1.05cm, fill=blue!5},
+  store/.style={box, fill=teal!10},
+  arr/.style={-{Stealth[length=1.6mm]}, semithick},
+  biarr/.style={{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, semithick}
 ]
-\node[box]  (replay) at (0,0)     {\textbf{Replay service}\\UCI, HAI 22.04};
-\node[box]  (flink)  at (4.3,0)   {\textbf{PyFlink operator}\\impute, normalise,\\window};
-\node[main] (gen)    at (8.6,0)   {\textbf{Generator}\\TimeVAE (live),\\TimeGAN};
-\node[box]  (an)     at (4.3,-2.6){\textbf{River analytics}\\anomaly, drift,\\real vs synthetic};
-\node[box]  (influx) at (4.3,-5.0){\textbf{InfluxDB 2.7}\\one bucket, all streams};
-\node[box]  (graf)   at (8.6,-5.0){\textbf{Grafana}\\8 live dashboards};
-\node[box]  (st)     at (0,-5.0)  {\textbf{Streamlit}\\batch results};
-
-\draw[arr] (replay) -- (flink);
-\node[lbl, above=1mm of flink.north west, anchor=south east, xshift=-1mm] {sensors.raw};
-\draw[arr] (flink)  -- (gen);
-\node[lbl, above=1mm of gen.north west, anchor=south east, xshift=-1mm] {real windows};
-\draw[arr] (flink)  -- node[lbl, right] {windows, features} (an);
-\draw[arr] (replay.south) |- node[lbl, pos=0.3, right] {raw records} (an.west);
-\draw[arr] ([xshift=-5mm]gen.south) |- node[lbl, pos=0.75, above] {synthetic}
-           ([yshift=2.5mm]an.east);
-\draw[arr, dashed] ([yshift=-2.5mm]an.east) -| node[lbl, pos=0.25, below] {retrain (UCI)}
-           ([xshift=5mm]gen.south);
-\draw[arr] (an) -- node[lbl, right] {alerts, metrics} (influx);
+% producers
+\node[box] (replay) at (0,0)   {\textbf{Replay producer}\\CSV $\to$ sensors.raw};
+\node[box] (flink)  at (4.2,0) {\textbf{Flink processor}\\impute, window,\\features};
+\node[box] (gen)    at (8.4,0) {\textbf{TimeVAE generator}\\synthetic twin\\per window};
+% Kafka
+\node[draw, rounded corners=3pt, fill=black!8, align=center,
+      minimum width=10.76cm, minimum height=0.95cm] (kafka) at (4.2,-1.75)
+  {\textbf{Apache Kafka}\\sensors: raw, windowed real/synthetic, features
+   $\cdot$ analytics: scores, alerts, metrics};
+% consumers
+\node[store] (sink)  at (0,-3.5)   {\textbf{Influx sink}\\topics $\to$ InfluxDB,\\stream health};
+\node[box]   (stage) at (2.8,-3.5) {\textbf{Stream stages}\\feature bands,\\alert scoring};
+\node[box]   (comp)  at (5.6,-3.5) {\textbf{Comparator}\\Pipeline 5\\metrics};
+\node[box]   (river) at (8.4,-3.5) {\textbf{River detectors}\\Pipelines 3--4:\\anomaly, drift};
+% storage and dashboards
+\node[store, text width=3.2cm] (influx) at (1.4,-5.3) {\textbf{InfluxDB 2.7}\\one bucket};
+\node[store, text width=2.6cm] (graf)   at (5.6,-5.3) {\textbf{Grafana}\\live dashboards};
+% services <-> Kafka
+\draw[arr]   (replay.south) -- (replay.south |- kafka.north);
+\draw[biarr] (flink.south)  -- (flink.south |- kafka.north);
+\draw[biarr] (gen.south)    -- (gen.south |- kafka.north);
+\draw[arr]   (sink.north |- kafka.south)  -- (sink.north);
+\draw[arr]   (stage.north |- kafka.south) -- (stage.north);
+\draw[biarr] (comp.north |- kafka.south)  -- (comp.north);
+\draw[biarr] (river.north |- kafka.south) -- (river.north);
+% storage
+\draw[arr] (sink.south)  -- (sink.south |- influx.north);
+\draw[arr] (stage.south) -- (stage.south |- influx.north);
 \draw[arr] (influx) -- (graf);
-\draw[arr] (influx) -- (st);
-\end{tikzpicture}
-\caption{SynStream architecture. Arrows between the processing services are
-Kafka topics; a sink service (not shown) writes them to InfluxDB, which Grafana
-queries. The highlighted generator produces a synthetic twin for every real
-window.}
+% drift feedback
+\draw[arr, dashed, orange!80!black, thick] (river.east) -- (10.0,-3.5) --
+  node[sloped, below, font=\scriptsize\itshape] {retrain (UCI)} (10.0,0) -- (gen.east);
+% deployment frame
+\node[anchor=south west, font=\scriptsize\itshape, text=black!70] (dc) at (-1.3,0.7)
+  {Docker Compose: 13 containers, one command};
+\node[draw, dashed, rounded corners=6pt, black!60, inner sep=4pt,
+      fit=(dc) (replay) (gen) (river) (influx) (graf) (10.45,0)] {};
+\end{tikzpicture}}
+\caption{SynStream architecture. All services run as Docker containers and
+exchange data through Kafka topics. The replay producer, the Flink processor
+and the generator write to Kafka; the sink, the stream stages, the comparator
+and the River detectors read from it. The sink and the stream stages write to
+InfluxDB, which Grafana queries. The dashed arrow is the feedback loop: a drift
+alert on UCI makes the generator retrain.}
 \label{fig:arch}
 \end{figure}
 
