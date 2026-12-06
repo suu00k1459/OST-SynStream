@@ -45,7 +45,7 @@ retraining of the generator.
 
 | Requirement | Where it is met |
 |---|---|
-| 2 input datasets | UCI Air Quality and HAI 22.04 ([Datasets](#datasets)) |
+| 2 input datasets | UCI Air Quality and HAI 22.04, both public ([Datasets](#datasets)) |
 | Streaming system | Apache Kafka 3.8 (7 topics) |
 | Stream processing (2 stages per member) | See [Team and duties](#team-and-duties) and [Stream pipelines](#stream-pipelines) |
 | Algorithms from research papers | Welford/online statistics, TimeVAE, TimeGAN, DDPM, Half-Space Trees, ADWIN, KSWIN, TSTR, t-digest, LTTB ([References](#references)) |
@@ -57,6 +57,7 @@ retraining of the generator.
 | T3 Batch 1–3 | All implemented, see [Batch processing](#batch-processing) |
 | Higher-grade ideas | Several generators compared, privacy (DCR) check, generator retrained after drift |
 | Report | [Overleaf project](https://www.overleaf.com/project/6b141d17138a1e6f4c6f7e4c/share#47e73cdf0c18306d2048c95d82092ba8718dc9822e2c7f18) (LNCS template); LaTeX source also in [docs/report/](docs/report/) |
+| Presentation | [presentation/SynStream Project Presentation.pptx](presentation/SynStream%20Project%20Presentation.pptx) |
 
 ---
 
@@ -71,8 +72,11 @@ retraining of the generator.
 | Window | 24 × 12, slide 4 | 24 × 15, slide 4 |
 | Used for | Forecasting, drift, generator retraining | Anomaly detection, throughput |
 
-UCI is downloaded automatically by `common/datasets.py`. HAI is too large for GitHub: place
-`test1.csv` in `data/hai-22.04/` locally. The HAI sensor list is fixed in
+Data sources: UCI Air Quality from the [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/360/air+quality);
+HAI 22.04 from the public [HAI dataset repository](https://github.com/icsdataset/hai) (folder `hai-22.04`).
+
+UCI is downloaded automatically by `common/datasets.py`. HAI is too large for this repository: download
+`test1.csv` from [icsdataset/hai](https://github.com/icsdataset/hai) and place it in `data/hai-22.04/` locally. The HAI sensor list is fixed in
 [stream_analytics/results/hai_sensors.json](stream_analytics/results/hai_sensors.json).
 
 ---
@@ -289,6 +293,7 @@ visualization/       Grafana provisioning and dashboards, Streamlit app
 tests/               unit tests
 docs/                InfluxDB schema, figures, report (docs/report/)
 images/              architecture diagram
+presentation/        project presentation (.pptx)
 run_uci.sh, run_hai.sh, run_pipeline.sh, docker-compose.yaml
 ```
 
