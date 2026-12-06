@@ -34,7 +34,7 @@ retraining of the generator.
 | Member | Neptun | Stream stages | Batch / other | Dashboard |
 |---|---|---|---|---|
 | Inayat Muhammad Faisal | EJLU11 | **P1** replay producer; **P2** PyFlink imputation, Welford normalisation, windowing and features | Batch data splits, EDA | Ingestion & Windowing Health |
-| Suyoung Kim | W3K59J | Online TimeVAE generator with drift-triggered retraining | **Batch 1** generator training (TimeVAE, TimeGAN, diffusion), **Batch 2** offline similarity | – |
+| Suyoung Kim | W3K59J | Online TimeVAE generator with drift-triggered retraining | **Batch 1** generator training (TimeVAE, TimeGAN, diffusion), **Batch 2** offline similarity | Time VAE with UCI |
 | Hazem Hashlamoun (Hashlamon Hazem Wael Abdalmohsen) | RFTP59 | **P3** anomaly detection; **P4** drift detection; **P5** real vs synthetic comparison | **Batch 3** train-on-synthetic benchmark (reads from InfluxDB), retraining study | Detection and synthetic quality (P3–P5) |
 | Sebastian Florez Rojas | G9X2XY | Kafka-to-InfluxDB sink with stream-health monitor; LTTB and min/max/mean downsampling | Docker Compose deployment | HAI reduction with LTTB; min/max/mean of CO |
 | Attafi Hadil | CB1RLC | Online alert evaluation on HAI; t-digest feature bands | InfluxDB schema and write handlers, Streamlit results app | Live monitoring (v1, v2), HAI attack detection, Feature bands |
@@ -157,6 +157,7 @@ values only). Dashboards and the InfluxDB data source are provisioned automatica
 
 | Dashboard | Owner | Shows |
 |---|---|---|
+| Time VAE with UCI | Suyoung | Real vs synthetic density of CO(GT); per-minute mean and standard deviation of CO(GT), real vs synthetic; synthetic CO(GT), NOx(GT) and T series |
 | Faisal: Ingestion & Windowing Health | Faisal | Raw vs imputed readings, running z-score and clipping, missing-value share, window and sequence IDs, sink throughput and lag per topic |
 | Hazem: Detection and synthetic quality (Pipelines 3–5) | Hazem | Anomaly score and alerts, drift alerts, similarity and TSTR metrics over time |
 | HAI Reduction with LTTB; LTTB – MAX/MIN/MEAN CO | Sebastian | Raw vs LTTB-reduced HAI series; per-minute min/max/mean |
