@@ -166,7 +166,8 @@ values only). Dashboards and the InfluxDB data source are provisioned automatica
 | Feature bands (t-digest) | Hadil | Window features against their running p05–p95 band |
 
 The LTTB dashboards stay empty until `storage_influx/load_hai_lttb.py` has been run (needs
-`HAI_CSV_PATH`). The Streamlit app shows the Batch 2 and Batch 3 results and PCA / t-SNE plots.
+`HAI_CSV_PATH`). Time VAE with UCI needs the UCI run (`run_uci.sh`) and a time range of the last
+5 minutes or more. The Streamlit app shows the Batch 2 and Batch 3 results and PCA / t-SNE plots.
 More detail: [visualization/README.md](visualization/README.md).
 
 ---
