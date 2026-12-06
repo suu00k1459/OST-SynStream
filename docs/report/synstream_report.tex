@@ -1,0 +1,506 @@
+% SynStream report - combined single file (LNCS)
+% Section order follows the reference PDF (synstream.pdf).
+% Owner names in brackets in the headings are temporary: remove before submission.
+% Requires references.bib (the shared one maintained in Overleaf) and
+% pca_real_vs_synthetic.png. Compile with pdfLaTeX + Biber.
+
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[style=apa,backend=biber]{biblatex}
+\addbibresource{references.bib}
+\usepackage{xurl}
+\usepackage{hyperref}
+
+% --- Layout -----------------------------------------------------------
+% Blank line between paragraphs instead of first-line indentation
+\usepackage[skip=0.6\baselineskip plus 2pt]{parskip}
+% Do not stretch vertical space to fill pages (avoids large gaps)
+\raggedbottom
+% Let TeX stretch lines a little rather than overflow the margin
+\setlength{\emergencystretch}{2em}
+% Allow long URLs/DOIs in the references to break anywhere (no letter-spacing)
+\setcounter{biburlnumpenalty}{9000}
+\setcounter{biburllcpenalty}{7000}
+\setcounter{biburlucpenalty}{8000}
+% Monospace topic names and file paths that can break at . / _
+\newcommand{\code}[1]{\nolinkurl{#1}}
+
+\begin{document}
+
+\title{SynStream: Synthetic Time-Series Analytics and Real-Time Monitoring}
+\titlerunning{SynStream}
+
+\author{Inayat Muhammad Faisal \and Hazem Hashlamoun \and Kim Suyoung \and
+Florez Rojas Sebastian \and Attafi Hadil}
+\authorrunning{Team EastWest (EW)}
+
+\institute{Team EastWest (EW), Stream Mining and Open Source Technology, MSc in Data Science\\
+Supervisor: Ahmed Fouad Lagha\\
+Repository: \url{https://github.com/suu00k1459/OST-SynStream}}
+
+\maketitle
+
+% =====================================================================
+% Abstract (Sebastian) - abstract.tex was not provided; text taken from the reference PDF
+% =====================================================================
+\begin{abstract}
+(Sebastian)
+Real sensor data are often scarce, sensitive and
+non-stationary, which limits how they can be shared and makes it hard to monitor
+models over time. Synthetic time series can help, but their quality must be
+checked continuously as new data arrive.
+We present SynStream, an open-source platform that generates
+synthetic multivariate time series from live sensor streams and evaluates in
+real time whether they remain similar to the real data and useful for analysis.
+UCI Air Quality and HAI 22.04 are replayed as live streams
+through Apache Kafka. Apache Flink imputes, normalises and windows the data, and
+TimeVAE and TimeGAN generate synthetic windows. Online pipelines built with River
+detect anomalies and concept drift and compare real and synthetic data. Results
+are stored in InfluxDB and shown in Grafana and Streamlit, and the whole system
+is deployed with Docker Compose.
+TimeVAE outperformed TimeGAN (MMD 0.011 vs 0.022). Forecasters
+trained on synthetic windows matched those trained on real data (MAE 0.335 vs
+0.343 on UCI), but synthetic data reduced anomaly-detection F1 on HAI from 0.144
+to 0.053. The online detector found 3 of 7 HAI attacks.
+Synthetic streams can support forecasting, but they should not
+replace real data for anomaly detection.
+
+\keywords{Data streams \and Synthetic time series \and Concept drift \and
+Anomaly detection \and Real-time monitoring}
+\end{abstract}
+
+% =====================================================================
+% intro.tex (Kim)
+% =====================================================================
+\section{Introduction (Kim)}
+
+In industry, collecting enough sensor data is often difficult. \textcite{zenisek2018}
+therefore developed a tool that generates synthetic sensor data in real time.
+Generating synthetic data in a streaming setting is valuable because it allows
+scenarios such as equipment degradation and changing production process states
+to be simulated as the data arrive.
+
+Streaming data are also affected by concept drift \parencite{lu2019}. Drift differs
+from an outlier: it means that the data distribution changes over time. There
+are three types of drift. In virtual drift, the input distribution changes; in
+actual (real) drift, the input distribution stays the same but the relationship
+between inputs and target changes; mixed drift combines both. Drift can be
+detected with methods such as DDM and ADWIN, or by monitoring changes in error
+rates.
+
+SynStream, developed by Team EastWest (EW), is a containerised platform built
+from open-source tools. It generates synthetic multivariate data, monitors live
+data streams, and evaluates the quality of the synthetic data as sensor
+observations arrive. The system replays historical telemetry (the UCI and HAI
+datasets) as a live stream through Apache Kafka. The incoming observations are
+processed with sliding windows in Apache Flink and stored in InfluxDB. Whenever a
+new window arrives, a pre-trained generator produces a synthetic time-series
+window. We compared TimeVAE, TimeGAN and a diffusion model, which are designed
+for time-series data, and selected TimeVAE for the live system. The platform
+also evaluates similarity, concept drift, anomalies and downstream analytical
+utility in real time. When it detects that the data pattern has changed, the
+generator is retrained on the new pattern, and these events can be followed on
+the Grafana dashboards.
+
+% =====================================================================
+% datasets.tex (Sebastian)
+% =====================================================================
+\section{Data Sets (Sebastian)}\label{sec:data}
+
+% Table 1 was not provided as .tex; reproduced from the reference PDF
+\begin{table}[t]
+\centering
+\caption{Datasets as used in SynStream.}\label{tab:data}
+\begin{tabular}{lcc}
+\toprule
+ & UCI Air Quality & HAI 22.04 (test1) \\
+\midrule
+Records used & 9,357 & 86,400 \\
+Sensors used & 12 & 15 \\
+Sampling & 1 hour & 1 second \\
+Labels & none & 7 attack events \\
+Window (steps $\times$ sensors) & $24 \times 12$ & $24 \times 15$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We use two public multivariate sensor datasets with very different dynamics: a
+slow, daily-cycle urban dataset and a fast, labelled industrial one.
+
+\textbf{UCI Air Quality} \parencite{devito2008} contains hourly readings from a
+gas multisensor device deployed in a polluted area of an Italian city, from
+March 2004 to February 2005. It includes reference concentrations of carbon
+monoxide (CO), non-methane hydrocarbons (NMHC), benzene (C$_6$H$_6$), nitrogen
+oxides (NO$_x$, NO$_2$), sensor responses, temperature, and relative and
+absolute humidity (RH, AH). Missing values are coded as $-200$. It has no
+anomaly labels. We use 12 sensors; NMHC(GT) was dropped because 90.2\% of its
+values are missing.
+
+\textbf{HAI 22.04} \parencite{shin2020} is recorded from a hardware-in-the-loop (HIL)
+industrial control system testbed with four processes: a boiler (P1), a turbine
+(P2), water treatment (P3) and a HIL simulation of steam-turbine and
+pumped-storage hydropower generation (P4). Readings are taken every second, and
+the test files label each record with an \texttt{Attack} flag. We use 15
+sensors from processes P1--P3 (flow, level, pressure, temperature and turbine
+vibration). Because of GitHub size limits, the HAI files are not stored in the
+repository and must be placed locally in \code{data/hai-22.04/}.
+Table~\ref{tab:data} summarises both datasets.
+
+% =====================================================================
+% arch_overview.tex (Faisal)
+% =====================================================================
+\section{System Architecture (Faisal)}\label{sec:arch}
+
+SynStream consists of five main stages: data replay, stream preparation, synthetic data generation, stream analytics, and storage and visualisation (Fig.~\ref{fig:arch}). These stages run as containerised services and exchange data through Kafka topics. For UCI, drift alerts trigger a request to retrain the generator. For HAI, retraining is disabled because an alert could indicate an attack.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners=3pt, align=center, text width=2.9cm,
+              minimum height=1.0cm},
+  main/.style={box, very thick, fill=blue!8},
+  arr/.style={-{Stealth[length=2mm]}, semithick},
+  lbl/.style={font=\scriptsize\itshape, text=black!70}
+]
+\node[box]  (replay) at (0,0)     {\textbf{Replay service}\\UCI, HAI 22.04};
+\node[box]  (flink)  at (4.3,0)   {\textbf{PyFlink operator}\\impute, normalise,\\window};
+\node[main] (gen)    at (8.6,0)   {\textbf{Generator}\\TimeVAE (live),\\TimeGAN};
+\node[box]  (an)     at (4.3,-2.6){\textbf{River analytics}\\anomaly, drift,\\real vs synthetic};
+\node[box]  (influx) at (4.3,-5.0){\textbf{InfluxDB 2.7}\\one bucket, all streams};
+\node[box]  (graf)   at (8.6,-5.0){\textbf{Grafana}\\8 live dashboards};
+\node[box]  (st)     at (0,-5.0)  {\textbf{Streamlit}\\batch results};
+
+\draw[arr] (replay) -- (flink);
+\node[lbl, above=1mm of flink.north west, anchor=south east, xshift=-1mm] {sensors.raw};
+\draw[arr] (flink)  -- (gen);
+\node[lbl, above=1mm of gen.north west, anchor=south east, xshift=-1mm] {real windows};
+\draw[arr] (flink)  -- node[lbl, right] {windows, features} (an);
+\draw[arr] (replay.south) |- node[lbl, pos=0.3, right] {raw records} (an.west);
+\draw[arr] ([xshift=-5mm]gen.south) |- node[lbl, pos=0.75, above] {synthetic}
+           ([yshift=2.5mm]an.east);
+\draw[arr, dashed] ([yshift=-2.5mm]an.east) -| node[lbl, pos=0.25, below] {retrain (UCI)}
+           ([xshift=5mm]gen.south);
+\draw[arr] (an) -- node[lbl, right] {alerts, metrics} (influx);
+\draw[arr] (influx) -- (graf);
+\draw[arr] (influx) -- (st);
+\end{tikzpicture}
+\caption{SynStream architecture. Arrows between the processing services are
+Kafka topics; a sink service (not shown) writes them to InfluxDB, which Grafana
+queries. The highlighted generator produces a synthetic twin for every real
+window.}
+\label{fig:arch}
+\end{figure}
+
+% ---------------------------------------------------------------------
+% arch_replay.tex (Faisal)
+% ---------------------------------------------------------------------
+\subsection{Replay and Stream Preparation (Faisal)}
+
+The replay service reads the UCI or HAI dataset and sends the observations to the Kafka topic \code{sensors.raw} one at a time. Each record includes the dataset name, a sequence ID, the source and ingestion timestamps, and the sensor readings. It also includes \code{ground_truth_anomaly}, which holds the attack label for HAI and is set to zero for UCI. By default, the service sends 5 observations per second for UCI and 100 for HAI.
+
+A PyFlink operator processes the incoming data in two steps. First, it replaces missing readings with the last available value; if no earlier reading exists, it uses zero. It then normalises each sensor using a running mean and sample variance, updated through Welford's recurrence \parencite{wang2024}, and clips the resulting z-scores to $[-4, 4]$. This preprocessing uses only the readings received so far.
+
+Next, the operator groups 24 observations into a window and moves forward by four observations for each new window. The resulting windows have a shape of $24 \times 12$ for UCI and $24 \times 15$ for HAI and are published to \code{sensors.windowed.real}. Features calculated for each sensor, including mean, slope, spectral energy and lag-one autocorrelation, are published separately to the topic \code{sensors.features.real}.
+
+% ---------------------------------------------------------------------
+% arch_analytics.tex (Hazem)
+% ---------------------------------------------------------------------
+\subsection{Stream Analytics (Hazem)}
+
+Three online pipelines, implemented with River \parencite{montiel2021}, process
+each message once in arrival order.
+
+\textbf{Pipeline 3: anomaly detection.} Every raw record is scored by two
+detectors. An adaptive per-sensor z-score, based on an exponentially weighted
+mean and variance, flags a single sensor that departs from its recent behaviour
+(threshold 4 for UCI, 6 for HAI). Half-Space Trees \parencite{tan2011} flag
+unusual combinations of sensors, using a running 99\% (UCI) or 99.9\% (HAI)
+quantile as threshold. During a warm-up of 14 days (UCI) or 30 minutes (HAI) of
+data, the models only learn. Alerts, with the detector and the most deviating
+sensor, go to \code{analytics.alerts}.
+
+\textbf{Pipeline 4: concept-drift detection.} Sensor readings are aggregated into daily block means (UCI) and ten-minute block means (HAI) to reduce the influence of short-term anomalies and daily cycles on drift detection. ADWIN \parencite{bifet2007} monitors the block means of selected sensors and the error of an online linear forecaster of a target sensor (CO(GT) for UCI, P1\_FT01 for HAI). On UCI, a drift alert requests generator retraining, with a 14-day cooldown. Retraining is
+disabled for HAI, where an alert may be caused by an attack. KSWIN
+\parencite{raab2020} can replace ADWIN through one parameter.
+
+\textbf{Pipeline 5: real versus synthetic.} Each real window is paired with its
+synthetic twin by window ID. Over the last ten pairs, the pipeline computes
+maximum mean discrepancy (MMD), Wasserstein distance, and autocorrelation and
+cross-correlation differences. Two online forecasters, one trained on real and
+one on synthetic windows, are tested on each real window before learning from it
+(train-on-synthetic, test-on-real; \cite{esteban2017}). A
+distance-to-closest-record (DCR) ratio checks that synthetic windows do not copy
+training windows.
+
+% ---------------------------------------------------------------------
+% arch_generators.tex (Kim)
+% ---------------------------------------------------------------------
+\subsection{Synthetic Data Generation (Kim)}
+
+The generators were pre-trained offline on windows of the same size as the
+stream windows. In the live system, the generator publishes its output to
+\code{sensors.windowed.synthetic}.
+
+\textbf{TimeVAE} \parencite{desai2021}. In time-series data, each observation is
+closely connected to the ones before and after it. TimeVAE builds on the
+variational autoencoder (VAE) and adds trend, seasonality and residual blocks to
+the decoder. We did not use the seasonality block, because a window covers only
+24 hours (one day) and we did not expect the block to help at this length.
+Considering our computing resources and training time, we used the base TimeVAE
+model.
+
+\textbf{TimeGAN} \parencite{yoon2019} is based on the generative adversarial
+network (GAN): a generator produces fake data from random noise, and a
+discriminator learns to distinguish it from real data. In TimeGAN, an embedder
+additionally compresses the data into a latent space ($h$) to learn temporal
+dynamics, and a recovery network maps latent vectors back to the data space.
+During training, the real latent vector $h_{t-1}$ is used to predict the next
+step, and a supervised loss measures the distance between this prediction and
+the real $h_t$. However, TimeGAN training remains unstable on small datasets
+because of vanishing gradients. We trained the model for only 2,000 iterations,
+whereas the original model uses more than 10,000, because longer training on
+our small dataset risked overfitting.
+
+After comparing the generators (Section~\ref{sec:gen}), we chose TimeVAE. During
+streaming, when drift is detected, TimeVAE is retrained on the most recent 200
+real windows. In version~2 of the service, it instead waits for 60 new windows
+after the drift alert and retrains on those.
+
+% ---------------------------------------------------------------------
+% arch_storage.tex (Hadil)
+% ---------------------------------------------------------------------
+\subsection{Storage, Visualisation and Deployment (Hadil)}
+
+All services have been defined in a single Docker Compose file (13 containers)
+that can be started using a single command; this ensures consistency of service
+versions and port assignments among team members. InfluxDB 2.7 was chosen
+because the data are time-stamped values that arrive continuously and InfluxDB
+can be used directly as a Grafana data source. A ``sink'' service is used to
+write all topics to a single bucket, with measurements for raw readings, real
+and synthetic windows, anomaly scores, alerts, similarity metrics, feature bands
+and alert evaluation. Each point has been tagged with its respective dataset,
+and the schema for InfluxDB has been documented within the repository
+(\code{docs/influx_schema.md}). Since consecutive windows overlap, only the
+newest rows of each window are written to InfluxDB.
+
+Grafana is provisioned from configuration files. It contains one data source and
+eight dashboards. The series used in HAI have been reduced prior to being
+plotted using the Largest-Triangle-Three-Buckets algorithm and per-minute
+minimum, maximum and mean aggregation. In addition, there are two other services
+that aid in monitoring. An online alert evaluation system correlates alerts
+raised on HAI data with attack events. If an alert occurs within the time frame
+of an event, plus an additional 60 records following the completion of the
+event, the event is considered to be detected. A feature summary service
+maintains a merging t-digest \parencite{dunning2019} for each sensor and
+feature. The feature summary service flags any value that falls outside the
+current 5th--95th percentile band after collecting 30 warm-up values. A
+Streamlit application displays the offline (batch) results across three tabs:
+generator similarity, downstream forecasting and anomaly detection, and a
+PCA/t-SNE display of real and synthetic windows.
+
+% =====================================================================
+% exp_overview.tex (Hazem)
+% =====================================================================
+\section{Testing and Experiments (Hazem)}\label{sec:exp}
+
+Among the three generators (TimeVAE, TimeGAN and Diffusion), TimeVAE was
+selected for the live system. Its synthetic data proved suitable for forecasting
+tasks but less effective for anomaly detection.
+
+% ---------------------------------------------------------------------
+% exp_replay.tex (Faisal)
+% ---------------------------------------------------------------------
+\subsection{Replay and Windowing Verification (Faisal)}
+
+All 15 repository tests passed. These tests checked the replay modes and labels, the shape and stride of Flink windows, and whether the launcher and sink started correctly. The loaders returned 9,357 rows with 12 sensors for UCI and 86,400 rows with 15 sensors for HAI. For both sensor counts, the running mean, sample variance and normalised values were compared with NumPy batch calculations at 255 points as the input grew. The checks included a constant channel and a channel shifted by $10^6$. All results agreed within an absolute tolerance of $10^{-8}$.
+
+\emph{Limitations.} Replacing missing readings with the last valid value can make long gaps appear as flat sections, while the running scaler takes time to adjust to sudden changes. Flink begins reading from the latest Kafka offset and stores its buffers in memory, so it may miss earlier records, and restarting it resets the window IDs. Throughput, end-to-end latency and checkpoint recovery were not benchmarked.
+
+% ---------------------------------------------------------------------
+% exp_generators.tex (Kim)
+% ---------------------------------------------------------------------
+\subsection{Comparison of the Generators (Kim)}\label{sec:gen}
+
+The generators were compared on UCI with three metrics, using 500 windows
+randomly sampled from the real and from each synthetic dataset.
+
+\textbf{MMD} measures the distributional distance between real and synthetic
+data, i.e.\ how similar the two datasets are.
+
+\textbf{Discriminative score and discriminator accuracy} measure how hard it is
+to distinguish synthetic from real data. Real and synthetic windows are labelled,
+a classifier is trained to separate them, and the score is
+$|\mathrm{accuracy} - 0.5|$; a score closer to 0 means better performance.
+
+\textbf{Predictive MAE} is the mean absolute error on real data of a model
+trained on generated data.
+
+Besides TimeVAE and TimeGAN, we also trained a denoising diffusion model (DDPM)
+with 1D convolutional layers. It achieved the best discriminative score and
+predictive MAE (Table~\ref{tab:gen}), but TimeVAE had the lowest MMD and the
+lowest train-on-synthetic forecasting error in Batch~3 (0.432 vs 0.522;
+Section~\ref{sec:down}). Following the original plan, TimeVAE was therefore used
+in the live system. TimeGAN's discriminator separated real from synthetic
+windows with 99.5\% accuracy, which shows that it did not converge within the
+shortened training. These batch values are not comparable with the live values
+in Table~\ref{tab:live}, which use ten-window groups and a different scaling.
+
+\begin{table}[t]
+\centering
+\caption{Generators on UCI. MMD, discriminative score and predictive MAE: lower
+is better; discriminator accuracy: closer to 0.5 is better.}\label{tab:gen}
+\begin{tabular}{lcccc}
+\toprule
+Generator & MMD & Discr.\ score & Discr.\ accuracy & Predictive MAE \\
+\midrule
+TimeVAE & 0.011 & 0.375 & 0.875 & 0.362 \\
+TimeGAN & 0.022 & 0.495 & 0.995 & 0.507 \\
+Diffusion & 0.012 & 0.255 & 0.755 & 0.336 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{pca_real_vs_synthetic.png}
+    \caption{PCA projection of real and synthetic UCI windows (left: TimeVAE,
+    right: TimeGAN).}
+    \label{fig:pca}
+\end{figure}
+
+\emph{Limitations.} The generators were compared on UCI only, with one
+hyperparameter setting each and a shortened TimeGAN training (2,000 iterations per phase).
+
+% ---------------------------------------------------------------------
+% exp_analytics.tex (Hazem)
+% ---------------------------------------------------------------------
+\subsection{Downstream Utility, Anomalies and Drift (Hazem)}\label{sec:down}
+
+\textbf{Setup.} Each dataset (HAI test1 and UCI) was replayed once through the
+full system. The first 50 windows were treated as warm-up, and all window pairs
+were compared (21,522 for HAI and 2,296 for UCI). This required a 20,000-window
+buffer, because the generator, at about 20 windows/s, is the slowest component.
+
+\textbf{Anomalies.} On HAI, the detectors raised 613 alerts, identical to an
+offline run of the same code. They detected 3 of 7 attacks with a median delay
+of 65 records and a point precision of 0.12 (offline evaluation: AUROC 0.66, F1
+0.10). Most alerts came from the z-score detector. A second end-to-end run at
+100 records/s gave the same recall and delay (precision 0.119).
+
+\textbf{Drift.} ADWIN raised 12 drift alerts on UCI, 9 of which triggered
+retraining, and 2 on HAI (Table~\ref{tab:drift}). Three UCI alerts fell in
+August on the traffic gases (CO, NO$_x$, NO$_2$), whose monthly means reached
+their lowest level of the year, probably because of the summer holidays; the
+others followed seasonal temperature changes. KSWIN reacted to more changes and
+was more sensitive, but it cannot raise an alarm before its 60-block window is
+full and therefore missed both early HAI changes. Similarity in the 30 windows
+after each retraining was not significantly higher than at random time points
+(Mann--Whitney test).
+
+\begin{table}[t]
+\centering
+\caption{Drift alerts raised offline by ADWIN and KSWIN.}\label{tab:drift}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{UCI} & \multicolumn{2}{c}{HAI} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & ADWIN & KSWIN & ADWIN & KSWIN \\
+\midrule
+Drift alerts & 12 & 14 & 2 & 9 \\
+On forecaster error & 0 & 2 & 0 & 2 \\
+First alert & 21 May & 28 May & 07:20 & 10:00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Real versus synthetic.} A forecaster trained only on TimeVAE windows was
+as accurate as one trained on real windows on both datasets, and no synthetic
+window copied a training window (Table~\ref{tab:live}). All distances were lower
+on UCI than on HAI: TimeVAE reproduces the daily cycle of UCI but struggles to
+reproduce the fast control-loop oscillations of HAI.
+
+\begin{table}[t]
+\centering
+\caption{Live comparison of real and TimeVAE windows (means over the run;
+forecast errors as medians).}\label{tab:live}
+\begin{tabular}{lcc}
+\toprule
+Metric & UCI & HAI \\
+\midrule
+Maximum mean discrepancy & 0.31 & 0.48 \\
+Wasserstein distance & 0.69 & 0.90 \\
+Autocorrelation difference & 0.13 & 0.30 \\
+Forecast MAE, trained on real / synthetic & 0.343 / 0.335 & 0.076 / 0.078 \\
+Distance-to-closest-record ratio & 0.65 & 0.88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Batch 3: train on synthetic, test on real.} Offline, ridge regression
+and gradient boosting were trained on real or synthetic windows to forecast
+CO(GT) one hour ahead from the previous 23 hours, and tested on the UCI stream
+read from InfluxDB. Gradient boosting trained on TimeVAE data reached an MAE of
+0.432~mg/m$^3$, against 0.440 with real data (naive baseline 0.496; TimeGAN
+0.579). On HAI, an Isolation Forest trained on attack-free TimeVAE windows ranked
+the labelled test windows as well as one trained on real data (AUROC 0.700 vs
+0.696), but its F1 score fell from 0.144 to 0.053 because it flagged many more
+normal windows. Synthetic data therefore supports forecasting but does not
+replace real data for anomaly detection.
+
+\emph{Limitations.} The HAI thresholds and drift parameters were tuned on the
+same test file, so the HAI results are optimistic, and UCI has no labels, so its
+alerts cannot be scored. The similarity measures have no absolute scale and the
+live values use only ten window pairs, so only comparisons between datasets are
+meaningful. The DCR ratio shows that windows are not copied, but no
+membership-inference test was run.
+
+% ---------------------------------------------------------------------
+% exp_endtoend.tex (Hadil)
+% ---------------------------------------------------------------------
+\subsection{End-to-End Run and Visualisation (Hadil)}
+
+From a new clone on a Windows system using Docker Desktop, one single
+\texttt{docker compose up} started all 13 containers, and they remained
+operational (Kafka, InfluxDB and Kafka UI were reused from an earlier
+installation). The live dashboards contained both real and artificially
+generated data series, anomaly score values, alerts, similarity measure results,
+and prediction error results. All three tabs of the Streamlit app could be
+opened. For the HAI test1 file (processed at 100 records per second), there were
+three runs of the online evaluation. In each run, three of the seven attack
+events were detected. The median detection delay in each run was 65 records.
+Precision of point-based evaluation ranged from 11.9\% to 12.1\%. In addition,
+during one run of about ten minutes, the Kafka consumer lag of the alert
+evaluator stayed below 250 messages and that of the feature-summary service
+below 150. Eight automated tests were run to compare our t-digest
+implementation with \code{numpy.percentile}. The biggest error among the five
+percentiles was less than 1\% in terms of probability. On the UCI dataset AH,
+21.5\% of values were above or below the 5th--95th percentile band in
+chronological order; however, after randomizing the order, only 9.9\% were
+outside of the band. This suggests that the signal was unstable over time. Both
+end-to-end latency and throughput were not measured. Dashboards were reviewed by
+inspection only.
+
+\emph{Limitations.} InfluxDB timestamps follow the replay rate, not the real
+ingest latency, and the sink and alert evaluator read Kafka from the latest
+offset, so they must start before the replay. The synthetic window appears
+slightly later than the real window, resulting in a slight shift between the two
+lines. The t-digest uses an equal weighting scheme for all past values and will
+adapt its bands slowly to drift. The t-digest was compared only with
+\code{numpy.percentile}. Alerts are evaluated based on one file containing
+seven attack events. Because the HAI files are not in the repository,
+HAI-dependent services do not run automatically after deployment.
+
+% =====================================================================
+% References
+% =====================================================================
+\printbibliography
+
+\end{document}

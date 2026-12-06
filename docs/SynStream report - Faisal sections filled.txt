@@ -1,0 +1,102 @@
+Team EastWest (EW), Stream Mining and Open Source Technology, MSc in Data Science. Supervisor: Ahmed Fouad Lagha. Repository: https://github.com/suu00k1459/OST-SynStream
+
+Authors: Inayat Muhammad Faisal, Hazem Hashlamoun, Kim Suyoung, Florez Rojas Sebastian, Attafi Hadil
+- Each member writes only the parts marked with his or her name. Replace every [TODO] with text.
+- Page limits (from the course): Abstract up to 200 words; Introduction up to 1 page; Data Sets up to 1 page; System Architecture 2 pages; Testing and Experiments 2 pages; References at least 10 and at most 15.
+- Language: English, checked for grammar. References in APA or Harvard format, not older than 10 years (2 to 3 exceptions allowed), not equal to course materials.
+- Check every number against the repository before writing it. Say what was tested and what was not.
+- Before submitting: search for [TODO] and delete this section.
+(Structured, up to 200 words.)
+
+Background: [TODO]
+
+Goal: [TODO]
+
+Method: [TODO]
+
+Results: [TODO]
+
+Impact: [TODO]
+
+Keywords: [Stream, Synthetic, Monitoring]
+
+
+
+
+SynStream, developed by Team EastWest(EW), is a containerized platform that consists of open-source tools. It generates synthetic multivariate data, monitors the live data streams, and evaluates the quality of the synthetic data from continuously arriving sensor observations. This system replays historical telemetry data(UCI, HAI data sets) as live stream through Apache Kafka. The incoming observations are then processed with sliding windows in Apache Fink. Whenever a new window arrives, it generates synthetic time series data among the generator model that is trained in previous. For generating synthetic data, we used TimeGAN and TimeVAE because it is specialized for time series data. In this project, we checked the TimeVAE model’s performance is better than TimeGAN. Additionally, it evaluates similarity, concept drift, anomalies, and downstream analytical utility in real time. Also when it recognizes that the pattern is changed then the model will be retrained for a new pattern, and this kind of situation is possibly checked by a visualized graph in the dashboard on Grafana.
+
+
+
+
+UCI is a dataset that contains hourly tracking of pollution in a fairly polluted city in Italy. [2] It contains 9358 hourly records containing sensor responses and environmental readings of: Carbon monoxide (CO), Non-Methane Hydrocarbons (NMHC), Total Nitrogen Oxides (NOx), Benzene (C6H6), Nitrogen Dioxide (NO2), Ozone (O3) and both relative and absolute humidity (RH and AH).
+HAI is a dataset that contains data tracking from a real-world industrial control system (ICS).[3] It contains variables that track four different processes: a boiler (P1), a turbine (P2), water treatment (P3), and a Hardware-in-the-loop (HIL) simulation of steam-turbine power generation and pumped-storage hydropower generation (P4).
+[TODO: overview figure of the six components.]
+Replay and stream preparation (Inayat Muhammad Faisal, Pipelines 1 and 2)
+
+The Docker Compose replay service reads UCI Air Quality or HAI 22.04 and publishes one observation at a time to the Kafka topic sensors.raw. Records carry the dataset name, sequence ID, source timestamp, ingestion timestamp and sensor values. HAI records also carry the source Attack label as ground_truth_anomaly for downstream evaluation. UCI records carry zero in that field. The Bash launchers select one dataset per run and default to one pass at a target rate of 5 observations/s for UCI and 100 observations/s for HAI. The HAI file is supplied locally at data/hai-22.04/test1.csv.
+
+A PyFlink operator implements two sequential transformations. First, causal preprocessing replaces missing readings with the last valid value for that sensor, using zero before the first valid reading. It updates the running mean and sum of squared deviations using Welford's recurrence (Wang et al., 2024, Fig. 2b). The implementation uses sample variance and clips the resulting Z-scores to [-4, +4]. Incremental updates avoid storing the full history or reading future observations. Second, the operator retains 24 observations and advances by four, yielding 24 x 12 UCI windows or 24 x 15 HAI windows. It sends imputed and normalized arrays to sensors.windowed.real for the generator and comparator. It publishes per-sensor statistics, including slope, FFT-based spectral energy and lag-one autocorrelation, to sensors.features.real for feature summaries. Both transformations run in the same deployed Flink operator.
+
+The offline UCI split exporter fits a separate fixed scaler on the chronological training split. Faisal's Grafana dashboard reads InfluxDB to show replay sequence IDs, imputation, normalization, window progression and shared sink health.
+[TODO: Hazem]
+TimeVAE
+
+Before introducing TimeVAE, we have to check about VAE. VAE compressed the image into latent space in the encoder, and it is restored to image as original size from compressed information in the decoder. But if the distribution is complex then it’s hard to restore to a decoder, so VAE performance is undervalued compared with GAN or Diffusion. (Li, J., 2025)
+
+Time VAE is 
+
+In this project, we didn't use the seasonal function of VAE, because the window size is only for 24 hours (I day). We suppose that it can't work even if we use the seasonal function of VAE. So, considering the computer environments and training time, we used basic TimeVAE.
+
+TimeGAN
+
+The generator maps random noise to synthetic data, and the discriminator trains to distinguish whether it is real or fake. Generator makes it more like a real image to be hard to distinguish, and discriminator is getting developed to the side of high performance to distinguish. (Patel, Y. et al., 2023)
+
+TimeGAN is
+
+In this project, we trained this model only 2000 even though the original model was over 10000 epoch. Because if it trains a lot, with comparing data size, it would be worried about overtraining.
+
+
+
+For deployment, Docker was utilized to allow a consistent working environment for all members. By creating a .yaml file named docker-compose we define the services to use, the applications, the ports, names, passwords and other relevant environment variables. This allowed for a standardized approach in which no services clash with each other over the ports they use, there are no issues with versions mismatches and the applications connect with each other seamlessly.
+
+By using this, it is possible to kickstart the whole program using a docker command, all the way from the synthetic data generators, the Kafka that connects all the services, Flink for processing, InfluxDB for data storage, the pipelines for the datasets and Grafana to visualize them in the end.
+All streaming results are stored in InfluxDB 2.7 and visualized in two complementary ways: live Grafana dashboards for the streaming pipelines, and a Streamlit application for the offline (batch) results. The full stack starts with Docker Compose. 
+A single bucket (synstream_bucket) holds all streams as separate measurements: sensor_readings, sensor_window, anomaly_scores, alerts, similarity_metrics, feature_bands, alert_evaluation and attack_event. Points carry a dataset tag (UCI or HAI), so the same queries work for both datasets; other tags depend on the measurement (for example sensor, type and detector for alerts, generator for similarity metrics). The schema is documented in docs/influx_schema.md and was reviewed by the team members who write to it. A sink service (storage_influx/kafka_to_influx.py) consumes the Kafka topics and writes the raw sensor records directly; the windowed data and the analytics topics are passed to two handler modules that we wrote, one for windowed sensor data and one for scores, alerts and similarity metrics. Real and synthetic windows are written to the same measurement (sensor_window) and are distinguished by the stream_type and generator tags. Because consecutive windows overlap, only the newest rows of each window are stored, so that every time step is written once. The point time is the arrival time, and the original dataset time is kept as a text field (event_time). Window rows are timestamped by reconstructed arrival time, spaced by 1/REPLAY_HZ seconds (default 5 Hz for UCI, 100 Hz for HAI). Numeric fields are always written as floats (window identifiers and counts as integers), because InfluxDB does not allow a field to change its type after the first write, and missing or non-finite values are skipped instead of stopping the sink. 
+Grafana is provisioned from files: one InfluxDB data source and eight dashboards, so no manual setup is needed after `docker compose up`. The dashboards cover live monitoring (two versions), streaming feature bands, online alert evaluation on HAI, data ingestion, the analytics pipelines (Pipelines 3–5) and two HAI data-reduction dashboards. Together they show raw and windowed sensor values, anomaly scores and alerts, similarity and privacy metrics between real and synthetic data, and the forecast error of models trained on real versus synthetic data. For HAI, the data are reduced before plotting (Section 4.3).
+The Streamlit app reads the result files of the batch stages and has three tabs: similarity of real and synthetic data (Batch 2), downstream forecasting and anomaly detection (Batch 3), and a PCA/t-SNE view of real versus synthetic windows together with distance measures computed from the windows. Wasserstein distance and autocorrelation difference use the same definitions as the stream analytics component. The values are batch results and are not directly comparable with the live values in Grafana. The app runs in its own Docker container.
+For HAI, a separate service (`alert_evaluation/online_alert_eval.py`) evaluates the anomaly alerts while the stream is replayed. It reads two Kafka topics at the same time: the raw sensor records with their ground-truth attack label (`sensors.raw`) and the anomaly alerts produced by the stream analytics component (`analytics.alerts`). An attack event is a run of consecutive attack records. An event counts as detected if at least one anomaly alert falls between its start and 60 records after its end, and the detection delay is the number of records between the start of the event and its first alert. Point precision is the share of alerted records that lie inside an attack. These definitions are the same as in the offline evaluation script of the analytics component. The running metrics (event recall, point precision, median and mean delay) and one point per finished event are written to InfluxDB (`alert_evaluation`, `attack_event`) and shown in Grafana.
+The summaries are computed by a separate service (`stream_summaries/feature_summaries.py`) that reads the window features (mean and standard deviation per sensor) from the Kafka topic `sensors.features.real`. For every combination of dataset, sensor and feature it keeps a t-digest [4] , a small fixed-size summary of all values seen so far, so that percentile bands are available at any time without storing the stream. We implemented a merging t-digest with the k1 scale function. Each new value is first compared with the 5th–95th percentile band computed from the past values only, and then added to the digest; a value outside this band is flagged (`outside_band`). The first 30 values of each series only build the digest, so no band is produced for them. The current value, the count, the percentiles (5th, 25th, 50th, 75th, 95th) and the flag are written to InfluxDB (`feature_bands`) and shown in Grafana.
+Replay and windowing verification (Inayat Muhammad Faisal)
+
+The repository suite passed all 15 tests, including replay mode and label checks, fixture-based Flink window shape and stride checks, and launcher and sink startup checks. The local loaders returned 9,357 UCI rows with 12 sensors and 86,400 HAI test rows with 15 sensors. A separate numerical check compared the running mean, sample variance and normalized values against NumPy batch calculations over 255 prefixes for each sensor count. The check used synthetic inputs with a constant channel and a channel offset by 1,000,000. All comparisons passed at an absolute tolerance of 1e-8.
+
+The saved live summaries report 2,296 unique real/synthetic window pairs for UCI and 21,522 for HAI (stream_analytics/results/live_uci_airquality_summary.csv and live_hai_summary.csv). These are counts of pairs observed by the comparator. They do not measure producer throughput, completeness of input consumption or detector accuracy.
+
+[TODO: Suyoung]
+[TODO: Hazem]
+In order to graph the HAI dataset it becomes necessary to implement data reduction methods due to the massive amounts of data points that would be received in them.
+
+Grafana has a very hard limit on how many points it can take and it truncates it all very quickly when trying to work with HAI, but using the Largest-Triangle-Three-Buckets algorithm [1] it becomes possible to reduce the data without losing detail on its topography. By using it, we transform an N number of data points down to a chosen threshold (10000 to 300) allowing to use and visualize massive amount of data without hitting the aforementioned limits.
+
+A simpler data reduction implementation was utilized for the sensor readings, reducing the data from one point per second, to a single one per minute (60 to 1) while also obtaining the minimum, maximum and the mean of it.
+[TODO: Hadil]
+Ingestion and windowing limitations (Inayat Muhammad Faisal). Carrying the last valid reading forward can flatten long gaps. A zero fallback can distort early running statistics. The running scaler can lag behind a change in sensor behavior, and clipping limits information about extreme readings. Flink starts from the latest Kafka offset and uses in-memory buffers and counters. Startup timing can therefore cause initial records to be missed, and a restart resets those buffers and window IDs. Sustained throughput, end-to-end latency and checkpoint recovery were not benchmarked for this contribution.
+
+[TODO: each member adds the limitations of his or her part.]
+
+Due to size limitations found in the github repository, it was not possible to upload the HAI dataset into the actual folder of the project. Each member of the group instead did their own local testing on it, which means that processes and visualizations that require HAI data are not automatically run when deploying the docker container.
+
+
+
+
+[1] Steinarsson (2013), "Downsampling Time Series for Visual Representation"
+
+[2] [S De Vito](https://scholar.google.com/citations?user=kN01iPgAAAAJ&hl=es&oi=sra) (2008) [On field calibration of an electronic nose for benzene estimation in an urban pollution monitoring scenario](https://www.sciencedirect.com/science/article/pii/S0925400507007691)
+
+[3] [HK Shin](https://scholar.google.com/citations?user=oKTla4QAAAAJ&hl=es&oi=sra) (2020) [{HAI} 1.0:{HIL-based} augmented {ICS} security dataset](https://www.usenix.org/conference/cset20/presentation/shin)
+
+[4] Dunning, T., & Ertl, O. (2019). Computing extremely accurate quantiles using t-digests. arXiv:1902.04023.
+
+[5] Wang, Z., Pailoor, S., Prakash, A., Wang, Y., & Dillig, I. (2024). From batch to stream: Automatic generation of online algorithms. Proceedings of the ACM on Programming Languages, 8(PLDI), Article 188. https://doi.org/10.1145/3656418
+
+[TODO: 10 to 15 references in APA or Harvard format, one per line. Each member adds the ones used in his or her part.]
