@@ -2,6 +2,8 @@
 
 **Repository:** https://github.com/suu00k1459/OST-SynStream
 
+**Report (Overleaf, LNCS):** https://www.overleaf.com/project/6b141d17138a1e6f4c6f7e4c/share#47e73cdf0c18306d2048c95d82092ba8718dc9822e2c7f18
+
 Team EastWest · OST + SM joint project (topic T3) · Supervisor: Ahmed Fouad Lagha
 
 SynStream is an open-source, containerised platform that replays real sensor data as a live
@@ -54,7 +56,7 @@ retraining of the generator.
 | T3 Pipelines 1–5 | All implemented, see [Stream pipelines](#stream-pipelines) |
 | T3 Batch 1–3 | All implemented, see [Batch processing](#batch-processing) |
 | Higher-grade ideas | Several generators compared, privacy (DCR) check, generator retrained after drift |
-| Report | LNCS LaTeX source in [docs/report/](docs/report/) |
+| Report | [Overleaf project](https://www.overleaf.com/project/6b141d17138a1e6f4c6f7e4c/share#47e73cdf0c18306d2048c95d82092ba8718dc9822e2c7f18) (LNCS template); LaTeX source also in [docs/report/](docs/report/) |
 
 ---
 
